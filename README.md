@@ -10,6 +10,7 @@ Computational Classnotes · CC BY-NC-SA 4.0
 | `index.html` | The whole app (Tutu, chat, mic, voices) |
 | `manifest.webmanifest` | App name, colours and icons, so it can be installed |
 | `sw.js` | Service worker: lets Tutu open offline |
+| `release.ff` | The releases; its News cell is shown in the News of CCN's website |
 | `icons/` | App icons (192, 512, maskable 512, Apple touch, favicon) |
 
 Keep the folder structure as it is.
@@ -50,3 +51,5 @@ and press **Connect**. Without it, Tutu answers from his built-in phrasebook.
 - **Mic:** works in Chrome, Edge and Safari, not Firefox.
 - **Updating:** after changing any file, raise `VERSION` in `sw.js` (for example `tutu-v2`)
   so installed copies pick up the change.
+- **Announcing a release:** in the same commit, add one line at the top of the News cell in `release.ff`.
+  The website shows it within about twenty minutes, with no publish.
