@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <script>
-/* Hardwired CCN Cloud settings (same shape as Laplacian Lab). The key is entered on the page. */
-window.LAPLACIAN_LAB_CONFIG = window.LAPLACIAN_LAB_CONFIG || {
+/* Tutu's cloud brain: CCN's own website relays his questions with a key of his own, kept sealed on the website.
+   Free for every visitor: no key is typed on this page. */
+window.TUTU_CONFIG = window.TUTU_CONFIG || {
   MODEL: "claude-sonnet-5-5",
-  WOLFRAM_URL: "https://www.wolframcloud.com/obj/ccn2/TUTUKernel"
+  MAX_TOKENS: 1200,
+  AI_URL: "https://freeform.compdatanotes.com/api/ai/tutu-cat/messages"
 };
 /* Tutu's default voice, the same order on every device. The first name found on the device wins;
    phones and browsers each ship different voices, so this list covers Apple, Windows, Chrome and Android. */
@@ -135,11 +137,6 @@ input[type=range]{width:100%; accent-color:var(--accent)}
 .btn-icon.off{opacity:.55}
 .btn-icon.on{background:#E5484D; border-color:#E5484D; color:#fff; box-shadow:0 0 0 5px rgba(229,72,77,.22)}
 .btn:disabled{opacity:.5; cursor:default}
-.ccn{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
-.ccn[hidden]{display:none}
-.ccn input[type=password]{flex:1; min-width:160px; min-height:40px; font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:999px; padding:0 14px}
-.ccn .btn{min-height:40px}
-.ccn-keep{display:flex; align-items:center; gap:6px; font-weight:500}
 .status{margin:0; font-size:13px; color:var(--muted); border-top:1px solid var(--line); padding-top:14px}
 :focus-visible{outline:2px solid var(--accent); outline-offset:2px}
 </style>
@@ -168,11 +165,6 @@ input[type=range]{width:100%; accent-color:var(--accent)}
         <button type="button" class="btn-icon" id="mic" aria-label="Talk out loud" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z"/></svg></button>
         <input id="ask" type="text" placeholder="Say hi, or ask Tutu anything…" autocomplete="off" enterkeyhint="send">
         <button class="btn btn-primary" type="submit" id="send">Send</button>
-      </form>
-      <form class="ccn" id="ccnForm" hidden>
-        <input id="ccnKey" type="password" placeholder="CCN Cloud key" autocomplete="off" aria-label="CCN Cloud key">
-        <button class="btn btn-ghost" type="submit" id="ccnGo">Connect</button>
-        <label class="hint ccn-keep"><input type="checkbox" id="ccnKeep"> Remember on this device</label>
       </form>
       <div class="row"><button class="btn btn-ghost" type="button" id="surprise">Let Tutu talk</button><span class="hint" id="talkHint">Waking Tutu up…</span></div>
     </section>
@@ -630,39 +622,24 @@ Answer with JSON only, exactly this shape: {"reply": "what you say", "mood": "wa
     }
     return PHRASES[Math.floor(Math.random() * PHRASES.length)];
   }
-  /* ---------- CCN Cloud (standalone file): chat through the TUTUKernel proxy ---------- */
-  const CFG = window.LAPLACIAN_LAB_CONFIG || {};
-  const KERNEL_URL = String(CFG.WOLFRAM_URL || '');
+  /* ---------- Tutu's cloud brain: CCN's website relay, free for every visitor ---------- */
+  const CFG = window.TUTU_CONFIG || {};
+  const AI_URL = String(CFG.AI_URL || '');
   const MODEL = String(CFG.MODEL || 'claude-sonnet-5-5');
-  let ccnKey = '', CCN = false;
-  try { ccnKey = localStorage.getItem('tutu.ccnKey') || ''; } catch (e) {}
-  function b64enc(str) { const bytes = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(bin); }
-  function b64dec(b) { return new TextDecoder().decode(Uint8Array.from(atob(b), (c) => c.charCodeAt(0))); }
-  async function kernelCall(params) {
-    const body = new URLSearchParams({ key: ccnKey, ...params });
-    const r = await fetch(KERNEL_URL, { method: 'POST', body });
-    const j = await r.json().catch(() => null);
-    if (!j) throw new Error('Unreadable reply (HTTP ' + r.status + ')');
-    if (j.Success === false || j.Failure || j.Message === 'bad key') throw new Error(j.Message || 'Kernel error');
-    return j;
-  }
-  async function ccnConnect() {
-    if (!ccnKey) return false;
-    hintEl.textContent = 'Connecting to CCN Cloud…';
-    try {
-      const j = await kernelCall({ mode: 'wolfram', code_b64: b64enc('{$VersionNumber, 1 + 1}') });
-      if (j.chat_ready === false) { hintEl.textContent = 'CCN Cloud answered, but no chat key is stored on the kernel yet (run the CloudPut step).'; return false; }
-      CCN = true; return true;
-    } catch (e) {
-      hintEl.textContent = 'Could not connect to CCN Cloud: ' + (e.message === 'bad key' ? 'that key was not accepted.' : e.message);
-      return false;
-    }
-  }
+  const MAX_TOKENS = +CFG.MAX_TOKENS || 1200;
+  let CCN = false;
+  try { localStorage.removeItem('tutu.ccnKey'); } catch (e) {}   /* the old CCN Cloud key is no longer used: forget it */
   async function ccnChat(prompt) {
-    const j = await kernelCall({ mode: 'chat', payload_b64: b64enc(JSON.stringify({
-      model: MODEL, max_tokens: 600, system: PERSONA, messages: [{ role: 'user', content: prompt }] })) });
-    if (j.error) throw new Error(j.error);
-    const t = b64dec(j.text_b64 || '');
+    let r;
+    try {
+      r = await fetch(AI_URL, { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: MODEL, max_tokens: MAX_TOKENS, system: PERSONA, messages: [{ role: 'user', content: prompt }] }) });
+    } catch (e) { throw { code: 'unreachable' }; }
+    const j = await r.json().catch(() => null);
+    if (r.status === 429) throw { code: 'rate_limited' };
+    if (!r.ok || !j) throw { code: 'refused', message: (j && j.error && j.error.message) || ('HTTP ' + r.status) };
+    /* the answer's parts: a hidden thinking part first, then the text parts */
+    const t = (j.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
     return JSON.parse(t.replace(/^[^{]*/, '').replace(/[^}]*$/, ''));
   }
   function addMsg(who, text) {
@@ -718,8 +695,12 @@ Answer with JSON only, exactly this shape: {"reply": "what you say", "mood": "wa
         wait.textContent = 'Chatting is switched off, so I will just say my own little things.'; wait.className = 'msg tutu';
         hintEl.textContent = 'Let Tutu talk uses her phrasebook.';
       } else if (!SAMPLE && CCN) {
-        wait.textContent = 'My cloud connection wobbled: ' + ((e && e.message) || 'unknown error') + '. Try again?';
-        wait.className = 'msg tutu';
+        /* the day's or this visitor's limit is spent, or the relay cannot be reached: Tutu answers from his phrasebook */
+        const line = userText ? offlineReply(userText) : PHRASES[Math.floor(Math.random() * PHRASES.length)];
+        wait.textContent = line; wait.className = 'msg tutu';
+        history.push({ who: 'Tutu', text: line });
+        if (code === 'rate_limited') hintEl.textContent = 'Tutu\'s cloud brain is resting for now, so he answers from his phrasebook. Come back later!';
+        await quietMic(); speak(line);
       } else {
         wait.textContent = code === 'rate_limited' ? 'Mrrp. I need a tiny nap. Ask me again in a moment.' : 'Hmm, my whiskers lost the thread. Try that again?';
         wait.className = 'msg tutu';
@@ -855,24 +836,11 @@ Answer with JSON only, exactly this shape: {"reply": "what you say", "mood": "wa
     if (!DICT) micBtn.classList.add('off');
     hintEl.textContent = hintText();
     const inHost = !!(window.claude && typeof window.claude.use === 'function');
-    if (!SAMPLE && !inHost && KERNEL_URL) {
-      const ccnForm = $('#ccnForm'), keyIn = $('#ccnKey'), keep = $('#ccnKeep');
-      ccnForm.hidden = false;
-      if (ccnKey) { keyIn.value = ccnKey; keep.checked = true; }
-      const done = () => { ccnForm.hidden = true; hintEl.textContent = hintText(); };
-      ccnForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        ccnKey = keyIn.value.trim();
-        if (!ccnKey) { keyIn.focus(); return; }
-        try { if (keep.checked) localStorage.setItem('tutu.ccnKey', ccnKey); else localStorage.removeItem('tutu.ccnKey'); } catch (err) {}
-        if (await ccnConnect()) done();
-      });
-      if (ccnKey) ccnConnect().then((ok) => { if (ok) done(); });
-    }
+    if (!SAMPLE && !inHost && AI_URL) { CCN = true; hintEl.textContent = hintText(); }
   });
   function hintText() {
-    if (!SAMPLE && CCN) return (DICT ? 'Type or tap the mic. ' : '') + 'Tutu\'s cloud brain is connected through CCN Cloud.';
-    if (!SAMPLE) return (DICT ? 'Type or tap the mic. ' : '') + 'Offline, Tutu answers from his phrasebook. Enter your CCN Cloud key to wake his cloud brain.';
+    if (!SAMPLE && CCN) return (DICT ? 'Type or tap the mic. ' : '') + 'Tutu\'s cloud brain is awake, free for everyone.';
+    if (!SAMPLE) return (DICT ? 'Type or tap the mic. ' : '') + 'Offline, Tutu answers from his phrasebook.';
     return DICT ? 'Type or tap the mic. Let Tutu talk makes her chat on her own.' : 'Let Tutu talk makes her chat on her own.';
   }
 
