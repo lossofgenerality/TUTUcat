@@ -152,7 +152,7 @@ input[type=range]{width:100%; accent-color:var(--accent)}
 
   <section class="console" aria-labelledby="title">
     <div>
-      <p class="eyebrow">Blobby cat edition <button class="install" id="installBtn" type="button">Install app</button></p>
+      <p class="eyebrow">Blobby cat edition <button class="install" id="installBtn" type="button">Install app</button> <button class="install" id="ccn-update" type="button" title="Fetch the newest Tutu; your settings are kept. Updated 22 December 2026, 15:30 UTC.">&#x21bb; Update</button></p>
       <h1 id="title">Give Tutu a line</h1>
       <p class="kanji" lang="ja" title="Tutu-neko: Tutu cat">トゥトゥ<b>猫</b></p>
       <p class="lede">A squishy ginger cat face that reads your text aloud, wobbles on every word, blinks, twitches her ears and watches your pointer.</p>
@@ -1276,7 +1276,7 @@ Answer with JSON only, exactly this shape: {"reply": "what you say", "mood": "wa
 <script>
 /* PWA: offline support and an Install button (Chrome, Edge, Android; on iPhone use Share > Add to Home Screen) */
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {}); });
 }
 (() => {
   /* The browser only offers its own install arrow when every condition is met. This button is always
@@ -1309,6 +1309,40 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     if (!('serviceWorker' in navigator)) { say('This browser cannot install web apps. Try Chrome or Edge.'); return; }
     say('No install offer yet. Make sure this is not a private or incognito window, and that Tutu Cat is not already installed (check chrome://apps). Otherwise open the browser menu and choose Install Tutu Cat, or Cast, save and share, then Install page as app. On Android: menu, then Install app or Add to Home screen.');
   });
+})();
+/* ---------- UPDATE: reinstall the app inside itself, on the user's click (CCN common/app-delivery.md, 7) ----------
+   Always shown, installed copy included. Keeps everything the user has stored; replaces only Tutu's own files. */
+(() => {
+  const CACHE_PREFIX = 'tutu-';
+  const btn = document.getElementById('ccn-update');
+  const say = (t) => { const s = document.getElementById('status'); if (s) s.textContent = t; };
+  const busy = () => (window.speechSynthesis && speechSynthesis.speaking) || !!document.querySelector('#mic.on');
+  if (/[?&]reinstall=/.test(location.search)) { history.replaceState(null, '', location.pathname + location.hash); say('Tutu is up to date.'); }
+  async function ccnReinstall() {
+    if (location.protocol === 'file:') return say('Updating needs the app\'s web address.');
+    if (busy()) return say('Finish what is running first, then update.');
+    say('Updating…');
+    try { const r = await fetch(location.pathname + '?u=' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw 0; }
+    catch (e) { return say('No connection: the app was not changed. Try again online.'); }
+    const base = location.origin + location.pathname.replace(/[^/]*$/, '');
+    const own = [...new Set(performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(base)))];
+    try { for (const k of await caches.keys()) if (k.startsWith(CACHE_PREFIX)) await caches.delete(k); } catch (e) {}
+    try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) await reg.unregister(); } catch (e) {}
+    await Promise.all(own.map(u => fetch(u, { cache: 'reload' }).catch(() => {})));
+    location.replace(location.pathname + '?reinstall=' + Date.now() + location.hash);
+  }
+  btn.addEventListener('click', ccnReinstall);
+  /* look for a new release on opening, on return to the screen and every half hour; offer it, never reload by itself */
+  async function look() {
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration(); if (!reg) return;
+      await reg.update();
+      if (reg.installing || reg.waiting) { btn.innerHTML = '&#x21bb; Update now'; say('A new Tutu is ready. Press Update now.'); }
+    } catch (e) {}
+  }
+  window.addEventListener('load', () => setTimeout(look, 3000));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+  setInterval(look, 30 * 60 * 1000);
 })();
 </script>
 </body>
