@@ -1,6 +1,6 @@
 /* Tutu Cat service worker: keeps the app working offline.
    Bump VERSION whenever you change index.html or the icons, so installed copies update. */
-const VERSION = 'tutu-v8';
+const VERSION = 'tutu-v9';
 const SHELL = [
   './',
   './index.html',
