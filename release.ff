@@ -1,10 +1,10 @@
 # © Computational Classnotes · All rights reserved. No copying or cloning without written permission.
 # release.ff · the releases of Tutu Cat, newest first. CCN's website reads the News cell below and shows its items in News.
-# updated: 2026-12-22 15:55 UTC
+# updated: 2026-12-22 16:15 UTC
 
 #@ card
 #: # Tutu Cat: releases
-#: *Last updated 22 December 2026, 15:55 (Dublin). Hikari Noor Hoshino (星野ヌール), AI System Programming Laboratory.*
+#: *Last updated 22 December 2026, 16:15 (Dublin). Computational Classnotes, AI System Programming Laboratory.*
 #: 1. Tutu is at https://lossofgenerality.github.io/TUTUcat/
 #: 2. Each release adds one line at the top of the News cell, in the same commit as the release itself. The website finds it within about twenty minutes; nothing else need be done.
 
